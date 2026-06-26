@@ -18,7 +18,7 @@
         </thead>
         <tbody>
           <tr v-for="(member,index) in company.members" :key="index" class="border-b hover:bg-gray-100">
-            <td class="p-3">{{index+1}}</td>
+            <td class="p-3">{{Number(index)+1}}</td>
             <td class="p-3">
               <img src="https://via.placeholder.com/40" class="h-10 w-10 rounded-full"/>
             </td>

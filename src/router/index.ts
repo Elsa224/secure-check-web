@@ -13,6 +13,7 @@ import Register from "@/views/Register.vue";
 import Connexion from "@/views/Connexion.vue";
 import HomeDashboard from "@/views/HomeDashboard.vue";
 import RendezVous from "@/views/RendezVous.vue";
+import PriseRendezVous from "@/views/PriseRendezVous.vue";
 
 // 🔒 Pages du dashboard (privées)
 import Sidebar from "@/components/Sidebar.vue";
@@ -206,6 +207,7 @@ const routes = [
   { path: "/connexion", name: "Connexion", component: Connexion },
   { path: "/dashboard", name: "HomeDashboard", component: HomeDashboard },
   { path: "/rendez-vous", name: "RendezVous", component: RendezVous },
+  { path: "/prendre-rendez-vous/:companySlug?", name: "PriseRendezVous", component: PriseRendezVous },
   { path: "/site", name: "SiteInternet", redirect: "/" },
 ];
 
