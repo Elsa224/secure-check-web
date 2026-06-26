@@ -1,4 +1,12 @@
 import { createRouter, createWebHistory } from "vue-router";
+import { useAuthStore } from "@/stores/auth";
+
+// Typage du champ meta utilisé par la garde de navigation.
+declare module "vue-router" {
+  interface RouteMeta {
+    requiresAuth?: boolean;
+  }
+}
 
 // 🏠 Pages publiques
 import Layout from "@/components/Layout.vue";
@@ -14,6 +22,7 @@ import Connexion from "@/views/Connexion.vue";
 import HomeDashboard from "@/views/HomeDashboard.vue";
 import RendezVous from "@/views/RendezVous.vue";
 import PriseRendezVous from "@/views/PriseRendezVous.vue";
+import SuiviRendezVous from "@/views/SuiviRendezVous.vue";
 
 // 🔒 Pages du dashboard (privées)
 import Sidebar from "@/components/Sidebar.vue";
@@ -208,12 +217,21 @@ const routes = [
   { path: "/dashboard", name: "HomeDashboard", component: HomeDashboard },
   { path: "/rendez-vous", name: "RendezVous", component: RendezVous },
   { path: "/prendre-rendez-vous/:companySlug?", name: "PriseRendezVous", component: PriseRendezVous },
+  { path: "/suivi-rendez-vous/:reference?", name: "SuiviRendezVous", component: SuiviRendezVous },
   { path: "/site", name: "SiteInternet", redirect: "/" },
 ];
 
 const router = createRouter({
   history: createWebHistory(),
   routes,
+});
+
+// Garde : protège les routes marquées requiresAuth (dashboard /app).
+router.beforeEach((to) => {
+  const auth = useAuthStore();
+  if (to.meta.requiresAuth && !auth.isAuthenticated) {
+    return { name: "Connexion", query: { redirect: to.fullPath } };
+  }
 });
 
 export default router;

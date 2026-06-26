@@ -20,8 +20,20 @@
         </div>
       </div>
 
+      <!-- États de chargement / erreur / vide -->
+      <div v-if="loading" class="text-gray-500 py-4">Chargement des demandes...</div>
+      <div
+        v-else-if="errorMessage"
+        class="mb-4 rounded-lg border border-red-300 bg-red-50 p-3 text-sm text-red-800"
+      >
+        {{ errorMessage }}
+      </div>
+      <div v-else-if="!filteredRequests.length" class="text-gray-500 py-4">
+        Aucune demande à afficher.
+      </div>
+
       <!-- Tableau des demandes -->
-      <div class="bg-white rounded-lg shadow overflow-hidden">
+      <div v-else class="bg-white rounded-lg shadow overflow-hidden">
         <div class="overflow-x-auto">
           <!-- Scrollbar horizontale uniquement ici -->
           <table class="min-w-full divide-y divide-gray-200">
@@ -139,24 +151,48 @@
       </div>
     </div>
 
-    <!-- Page d'attente -->
+    <!-- Page de confirmation (approuver / refuser) -->
     <div
       v-if="isConfirming"
-      class="fixed inset-0 flex flex-col items-center justify-center bg-gray-50 text-center z-50"
+      class="fixed inset-0 flex flex-col items-center justify-center bg-gray-50 text-center z-50 p-6"
     >
-      <h2 class="text-2xl font-semibold text-[#02739A] mb-6">
-        En attente de confirmation<span class="animate-pulse">...</span>
+      <h2 class="text-2xl font-semibold text-[#02739A] mb-2">
+        Traiter la demande
       </h2>
-      <div class="flex space-x-6">
+      <p v-if="selectedRequest" class="text-gray-600 mb-6">
+        {{ selectedRequest.email }} — {{ selectedRequest.reason }}
+      </p>
+
+      <!-- Motif de refus (requis pour refuser) -->
+      <textarea
+        v-model="rejectReason"
+        rows="2"
+        placeholder="Motif (requis en cas de refus)"
+        class="w-full max-w-md border rounded-lg p-2 mb-3 focus:ring-2 focus:ring-[#02739A] bg-white"
+      ></textarea>
+
+      <!-- Erreur d'action -->
+      <p v-if="actionError" class="text-red-600 text-sm mb-3">{{ actionError }}</p>
+
+      <div class="flex flex-wrap justify-center gap-4">
         <button
-          @click="generateQrCard(selectedRequest)"
-          class="bg-[#02739A] text-white px-8 py-3 rounded-lg text-lg font-semibold hover:bg-[#025d7a] transition-colors"
+          @click="approveRequest"
+          :disabled="actionLoading"
+          class="bg-[#02739A] text-white px-8 py-3 rounded-lg text-lg font-semibold hover:bg-[#025d7a] transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
         >
-          Valider
+          {{ actionLoading ? "..." : "Valider" }}
+        </button>
+        <button
+          @click="rejectRequest"
+          :disabled="actionLoading"
+          class="bg-red-600 text-white px-8 py-3 rounded-lg text-lg font-semibold hover:bg-red-700 transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
+        >
+          Refuser
         </button>
         <button
           @click="cancelConfirmation"
-          class="bg-gray-400 text-white px-8 py-3 rounded-lg text-lg font-semibold hover:bg-gray-500 transition-colors"
+          :disabled="actionLoading"
+          class="bg-gray-400 text-white px-8 py-3 rounded-lg text-lg font-semibold hover:bg-gray-500 transition-colors disabled:opacity-60"
         >
           Annuler
         </button>
@@ -208,7 +244,7 @@
 
           <!-- Ticket entre QR et ligne pointillée -->
           <div class="flex justify-center mb-1">
-            <div class="text-white font-medium">Ticket #{{ selectedRequest.id }}</div>
+            <div class="text-white font-medium">Ticket #{{ selectedRequest?.id }}</div>
           </div>
 
           <!-- Ligne pointillée -->
@@ -220,8 +256,8 @@
               <i class="bx bx-calendar text-xl"></i>
               <div>
                 <h3 class="font-bold">Event</h3>
-                <p>{{ selectedRequest.reason }}</p>
-                <p class="text-xs">By {{ selectedRequest.host }}</p>
+                <p>{{ selectedRequest?.reason }}</p>
+                <p class="text-xs">By {{ selectedRequest?.host }}</p>
               </div>
             </div>
 
@@ -229,7 +265,7 @@
               <i class="bx bx-envelope text-xl"></i>
               <div>
                 <h3 class="font-bold">Email</h3>
-                <p class="text-xs">{{ selectedRequest.email }}</p>
+                <p class="text-xs">{{ selectedRequest?.email }}</p>
               </div>
             </div>
 
@@ -237,7 +273,7 @@
               <i class="bx bx-phone text-xl"></i>
               <div>
                 <h3 class="font-bold">Contact</h3>
-                <p class="text-xs">{{ selectedRequest.contact }}</p>
+                <p class="text-xs">{{ selectedRequest?.contact }}</p>
               </div>
             </div>
 
@@ -245,8 +281,7 @@
               <i class="bx bx-time text-xl"></i>
               <div>
                 <h3 class="font-bold">Date</h3>
-                <p>11 Octobre 2025</p>
-                <p class="text-xs">13h00 - 14h00</p>
+                <p>{{ selectedRequest?.createdAt }}</p>
               </div>
             </div>
           </div>
@@ -271,59 +306,130 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed } from "vue";
+import { ref, computed, onMounted } from "vue";
 import logo from "@/assets/images/logo.png";
+import http from "@/services/http";
+import type { ApiError } from "@/services/http";
+
+// --- Types API (rendez-vous, vue staff) ---
+interface Visitor {
+  firstName?: string;
+  lastName?: string;
+  email?: string;
+  phone?: string | null;
+  idNumber?: string;
+  idCardFront?: string;
+}
+interface Appointment {
+  reference: string;
+  status: string;
+  purpose?: string;
+  scheduledAt?: string;
+  host?: string | null;
+  visitor: Visitor;
+}
+// Ligne d'affichage (mappée depuis Appointment).
+interface Row {
+  id: string;
+  email: string;
+  contact: string;
+  image: string;
+  host: string;
+  reason: string;
+  status: string;
+  createdAt: string;
+}
+
+const STATUS_LABELS: Record<string, string> = {
+  pending: "Pending",
+  approved: "Approved",
+  rejected: "Rejected",
+  cancelled: "Cancelled",
+  checked_in: "Checked-in",
+  checked_out: "Checked-out",
+};
+const statusLabel = (s: string) => STATUS_LABELS[s] ?? s;
+
+function avatarFor(a: Appointment): string {
+  if (a.visitor?.idCardFront) return a.visitor.idCardFront;
+  const name =
+    `${a.visitor?.firstName ?? ""} ${a.visitor?.lastName ?? ""}`.trim() ||
+    a.visitor?.email ||
+    "Visiteur";
+  return `https://ui-avatars.com/api/?background=0297B8&color=fff&name=${encodeURIComponent(name)}`;
+}
 
 const searchQuery = ref("");
+const appointments = ref<Appointment[]>([]);
+const loading = ref(false);
+const errorMessage = ref("");
 
-const requests = ref(
-  Array.from({ length: 15 }, (_, i) => ({
-    id: `R00${i + 1}`,
-    email: `user${i + 1}@example.com`,
-    contact: `+225 07000000${i + 1}`,
-    image: `https://randomuser.me/api/portraits/${i % 2 ? "women" : "men"}/${i + 1}.jpg`,
-    host: ["Mozar Group", "Tech CI", "Masek Holding"][i % 3],
-    reason: ["Visite", "Réunion", "Inspection"][i % 3],
-    status: ["Pending", "Approved", "Rejected"][i % 3],
-    createdAt: `2025-10-${10 + i}`,
+// Récupère les rendez-vous de l'entreprise (route authentifiée).
+async function loadAppointments() {
+  loading.value = true;
+  errorMessage.value = "";
+  try {
+    const { data } = await http.get<{ data: Appointment[] }>("/appointments");
+    appointments.value = data.data ?? [];
+  } catch (err) {
+    errorMessage.value = (err as ApiError).message;
+  } finally {
+    loading.value = false;
+  }
+}
+onMounted(loadAppointments);
+
+const rows = computed<Row[]>(() =>
+  appointments.value.map((a) => ({
+    id: a.reference,
+    email: a.visitor?.email ?? "—",
+    contact: a.visitor?.phone ?? "—",
+    image: avatarFor(a),
+    host: a.host ?? "—",
+    reason: a.purpose ?? "—",
+    status: statusLabel(a.status),
+    createdAt: a.scheduledAt
+      ? new Date(a.scheduledAt).toLocaleString("fr-FR")
+      : "—",
   }))
 );
 
-const filteredRequests = computed(() => {
-  if (!searchQuery.value) return requests.value;
-
-  return requests.value.filter(
-    (request) =>
-      request.email.toLowerCase().includes(searchQuery.value.toLowerCase()) ||
-      request.contact.toLowerCase().includes(searchQuery.value.toLowerCase()) ||
-      request.host.toLowerCase().includes(searchQuery.value.toLowerCase()) ||
-      request.reason.toLowerCase().includes(searchQuery.value.toLowerCase())
+const filteredRequests = computed<Row[]>(() => {
+  if (!searchQuery.value) return rows.value;
+  const q = searchQuery.value.toLowerCase();
+  return rows.value.filter(
+    (r) =>
+      r.email.toLowerCase().includes(q) ||
+      r.contact.toLowerCase().includes(q) ||
+      r.host.toLowerCase().includes(q) ||
+      r.reason.toLowerCase().includes(q)
   );
 });
 
-const selectedRequest = ref<any>(null);
+const selectedRequest = ref<Row | null>(null);
 const isConfirming = ref(false);
 const showQrCard = ref(false);
 const qrCodeUrl = ref("");
+const actionLoading = ref(false);
+const actionError = ref("");
+const rejectReason = ref("");
 
-// Ouvrir confirmation
-function openConfirmation(request: any) {
+function openConfirmation(request: Row) {
   selectedRequest.value = request;
+  actionError.value = "";
+  rejectReason.value = "";
   isConfirming.value = true;
 }
 
-// Annuler confirmation
 function cancelConfirmation() {
   selectedRequest.value = null;
   isConfirming.value = false;
+  actionError.value = "";
 }
 
-// Supprimer une demande
+// Suppression locale uniquement (pas d'endpoint DELETE côté API).
 function removeRequest(id: string) {
-  // Met à jour le ref en filtrant l'élément par id
-  requests.value = requests.value.filter((r: any) => r.id !== id);
-
-  // Si la demande supprimée était sélectionnée, réinitialiser les états liés
+  appointments.value = appointments.value.filter((a) => a.reference !== id);
   if (selectedRequest.value && selectedRequest.value.id === id) {
     selectedRequest.value = null;
     isConfirming.value = false;
@@ -331,13 +437,47 @@ function removeRequest(id: string) {
   }
 }
 
-// Générer carte QR stylée
-function generateQrCard(request: any) {
-  qrCodeUrl.value = `https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(
-    `Accès validé pour ${request.email}`
-  )}`;
-  isConfirming.value = false;
-  showQrCard.value = true;
+// Approuve le rendez-vous : l'API renvoie le QR code en data URL.
+async function approveRequest() {
+  if (!selectedRequest.value) return;
+  actionLoading.value = true;
+  actionError.value = "";
+  try {
+    const { data } = await http.patch<{ data: { qr: string } }>(
+      `/appointments/${selectedRequest.value.id}/approve`
+    );
+    qrCodeUrl.value = data.data.qr;
+    isConfirming.value = false;
+    showQrCard.value = true;
+    await loadAppointments();
+  } catch (err) {
+    actionError.value = (err as ApiError).message;
+  } finally {
+    actionLoading.value = false;
+  }
+}
+
+// Refuse le rendez-vous avec un motif obligatoire.
+async function rejectRequest() {
+  if (!selectedRequest.value) return;
+  if (!rejectReason.value.trim()) {
+    actionError.value = "Veuillez indiquer un motif de refus.";
+    return;
+  }
+  actionLoading.value = true;
+  actionError.value = "";
+  try {
+    await http.patch(`/appointments/${selectedRequest.value.id}/reject`, {
+      reason: rejectReason.value.trim(),
+    });
+    isConfirming.value = false;
+    rejectReason.value = "";
+    await loadAppointments();
+  } catch (err) {
+    actionError.value = (err as ApiError).message;
+  } finally {
+    actionLoading.value = false;
+  }
 }
 </script>
 

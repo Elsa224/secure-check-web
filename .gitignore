@@ -36,3 +36,6 @@ coverage
 
 test-results/
 playwright-report/
+
+# Local deploy helper (untracked — see docs)
+scripts/deploy-securecheck-web-dev.sh

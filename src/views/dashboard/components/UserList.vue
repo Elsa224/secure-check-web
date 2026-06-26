@@ -79,6 +79,15 @@
       </div>
     </div>
 
+    <!-- États de chargement / erreur -->
+    <div v-if="loading" class="mb-4 text-gray-500">Chargement des utilisateurs...</div>
+    <div
+      v-if="errorMessage"
+      class="mb-4 rounded-lg border border-red-300 bg-red-50 p-3 text-sm text-red-800"
+    >
+      {{ errorMessage }}
+    </div>
+
     <!-- Conteneur scrollable -->
     <div class="bg-white rounded-xl shadow-md overflow-hidden w-full">
       <div class="overflow-x-auto w-full" style="max-height: 500px;">
@@ -116,7 +125,7 @@
               <td class="p-4 border-none whitespace-nowrap">
                 <span
                   :class="
-                    emp.status === 'On time'
+                    emp.status === 'Actif'
                       ? 'bg-green-100 text-green-600'
                       : 'bg-red-100 text-red-600'
                   "
@@ -233,7 +242,9 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed } from "vue";
+import { ref, computed, onMounted } from "vue";
+import http from "@/services/http";
+import type { ApiError } from "@/services/http";
 
 // Définition de l'interface Employee avec showActions
 interface Employee {
@@ -249,6 +260,16 @@ interface Employee {
   status: string;
   dept: string;
   showActions?: boolean; // Propriété optionnelle pour l'affichage des actions
+}
+
+// Utilisateur tel que renvoyé par l'API.
+interface ApiUser {
+  slug: string;
+  firstName: string;
+  lastName: string;
+  email: string;
+  role: string;
+  isActive: boolean;
 }
 
 /* UI state */
@@ -343,149 +364,41 @@ function addEmployee(emp: Employee): void {
   emp.showActions = false;
 }
 
-/* Employees data avec la propriété showActions */
-const employees = ref<Employee[]>([
-  {
-    id: "E01",
-    name: "Jerome Bell",
-    email: "nuray@alignui.com",
-    image: "https://randomuser.me/api/portraits/men/1.jpg",
-    clockIn: "10:02 AM",
-    clockOut: "09:10 PM",
-    totalHours: "8h 58m",
-    breakTime: "10:00–10:15",
-    overtime: "2h 10",
-    status: "On time",
-    dept: "Engineering",
-    showActions: false,
-  },
-  {
-    id: "E02",
-    name: "Liam Carter",
-    email: "liam@alignui.com",
-    image: "https://randomuser.me/api/portraits/men/2.jpg",
-    clockIn: "12:02 PM",
-    clockOut: "09:00 PM",
-    totalHours: "8h 58m",
-    breakTime: "11:00–11:10",
-    overtime: "-",
-    status: "Late",
-    dept: "Sales",
-    showActions: false,
-  },
-  {
-    id: "E03",
-    name: "Maya Ross",
-    email: "maya@alignui.com",
-    image: "https://randomuser.me/api/portraits/women/3.jpg",
-    clockIn: "10:02 AM",
-    clockOut: "09:10 PM",
-    totalHours: "8h 58m",
-    breakTime: "11:00–11:10",
-    overtime: "2h 10",
-    status: "Late",
-    dept: "Design",
-    showActions: false,
-  },
-  {
-    id: "E04",
-    name: "Ethan Cole",
-    email: "ethan@alignui.com",
-    image: "https://randomuser.me/api/portraits/men/4.jpg",
-    clockIn: "10:02 AM",
-    clockOut: "09:10 PM",
-    totalHours: "8h 58m",
-    breakTime: "12:00–12:20",
-    overtime: "2h 10",
-    status: "On time",
-    dept: "Engineering",
-    showActions: false,
-  },
-  {
-    id: "E05",
-    name: "Ava Brooks",
-    email: "ava@alignui.com",
-    image: "https://randomuser.me/api/portraits/women/5.jpg",
-    clockIn: "10:02 AM",
-    clockOut: "07:00 PM",
-    totalHours: "8h 58m",
-    breakTime: "10:00–10:15",
-    overtime: "-",
-    status: "On time",
-    dept: "Sales",
-    showActions: false,
-  },
-  {
-    id: "E06",
-    name: "Noah Reed",
-    email: "noah@alignui.com",
-    image: "https://randomuser.me/api/portraits/men/6.jpg",
-    clockIn: "10:02 AM",
-    clockOut: "09:10 PM",
-    totalHours: "8h 58m",
-    breakTime: "11:00–11:10",
-    overtime: "2h 10",
-    status: "On time",
-    dept: "Design",
-    showActions: false,
-  },
-  {
-    id: "E07",
-    name: "Chloe Dean",
-    email: "chloe@alignui.com",
-    image: "https://randomuser.me/api/portraits/women/7.jpg",
-    clockIn: "10:02 AM",
-    clockOut: "07:00 PM",
-    totalHours: "8h 58m",
-    breakTime: "12:00–12:20",
-    overtime: "-",
-    status: "On time",
-    dept: "Engineering",
-    showActions: false,
-  },
-  {
-    id: "E08",
-    name: "Owen Hayes",
-    email: "owen@alignui.com",
-    image: "https://randomuser.me/api/portraits/men/8.jpg",
-    clockIn: "10:02 AM",
-    clockOut: "09:10 PM",
-    totalHours: "8h 58m",
-    breakTime: "10:00–10:15",
-    overtime: "2h 10",
-    status: "On time",
-    dept: "Sales",
-    showActions: false,
-  },
-  {
-    id: "E09",
-    name: "Zara Lane",
-    email: "zara@alignui.com",
-    image: "https://randomuser.me/api/portraits/women/9.jpg",
-    clockIn: "09:30 AM",
-    clockOut: "06:30 PM",
-    totalHours: "9h 0m",
-    breakTime: "11:30–11:50",
-    overtime: "-",
-    status: "Late",
-    dept: "Design",
-    showActions: false,
-  },
-  {
-    id: "E10",
-    name: "Lucas Ford",
-    email: "zara@alignui.com",
-    image: "https://randomuser.me/api/portraits/women/9.jpg",
-    clockIn: "09:30 AM",
-    clockOut: "06:30 PM",
-    totalHours: "9h 0m",
-    breakTime: "11:30–11:50",
-    overtime: "-",
-    status: "Late",
-    dept: "Design",
-    showActions: false,
-  },
-]);
+/* Employés chargés depuis l'API (GET /users). Les colonnes RH (pointage,
+   pause, heures sup.) ne sont pas exposées par l'API → affichées "—". */
+const employees = ref<Employee[]>([]);
+const loading = ref(false);
+const errorMessage = ref("");
+
+async function loadUsers() {
+  loading.value = true;
+  errorMessage.value = "";
+  try {
+    const { data } = await http.get<{ data: ApiUser[] }>("/users");
+    employees.value = (data.data ?? []).map((u) => {
+      const name = `${u.firstName} ${u.lastName}`.trim() || u.email;
+      return {
+        id: u.slug,
+        name,
+        email: u.email,
+        image: `https://ui-avatars.com/api/?background=0297B8&color=fff&name=${encodeURIComponent(name)}`,
+        clockIn: "—",
+        clockOut: "—",
+        totalHours: "—",
+        breakTime: "—",
+        overtime: "—",
+        status: u.isActive ? "Actif" : "Inactif",
+        dept: u.role,
+        showActions: false,
+      };
+    });
+  } catch (err) {
+    errorMessage.value = (err as ApiError).message;
+  } finally {
+    loading.value = false;
+  }
+}
+onMounted(loadUsers);
 
 /* Computed filtered + paginated */
 const filteredEmployees = computed<Employee[]>(() => {
