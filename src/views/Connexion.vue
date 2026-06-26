@@ -37,11 +37,21 @@
           </h2>
         </div>
 
+        <!-- Bannière d'erreur -->
+        <div
+          v-if="errorMessage"
+          class="mb-4 rounded-lg border border-red-300 bg-red-50 p-3 text-sm text-red-800"
+        >
+          {{ errorMessage }}
+        </div>
+
         <!-- Formulaire -->
-        <form class="space-y-4 sm:space-y-5">
+        <form class="space-y-4 sm:space-y-5" @submit.prevent="onSubmit">
           <div>
             <input
+              v-model="email"
               type="email"
+              autocomplete="email"
               placeholder="securecheck@scb.org"
               class="w-full px-4 sm:px-5 py-3 sm:py-3 text-sm sm:text-base border border-[#0297B8] rounded-lg focus:ring-2 focus:ring-[#0297B8] focus:outline-none transition-all duration-300"
             />
@@ -49,7 +59,9 @@
 
           <div>
             <input
+              v-model="password"
               type="password"
+              autocomplete="current-password"
               placeholder="* * * * * * * *"
               class="w-full px-4 sm:px-5 py-3 sm:py-3 text-sm sm:text-base border border-[#0297B8]/50 rounded-lg focus:ring-2 focus:ring-[#0297B8] focus:outline-none transition-all duration-300"
             />
@@ -70,12 +82,13 @@
             >
           </div>
 
-          <router-link
-            to="/dashboard"
-            class="w-full inline-block text-center bg-[#0297B8] hover:bg-[#0287a8] text-white py-2.5 sm:py-3 rounded-full font-semibold transition-all duration-300 text-sm sm:text-base"
+          <button
+            type="submit"
+            :disabled="loading"
+            class="w-full inline-block text-center bg-[#0297B8] hover:bg-[#0287a8] text-white py-2.5 sm:py-3 rounded-full font-semibold transition-all duration-300 text-sm sm:text-base disabled:opacity-60 disabled:cursor-not-allowed"
           >
-            Se connecter
-          </router-link>
+            {{ loading ? "Connexion..." : "Se connecter" }}
+          </button>
         </form>
 
         <p class="text-center text-gray-500 text-xs sm:text-sm lg:text-base mt-6 sm:mt-8 leading-relaxed">
@@ -96,15 +109,46 @@
 </template>
 
 <script setup lang="ts">
-import { useRouter } from "vue-router";
+import { ref } from "vue";
+import { useRouter, useRoute } from "vue-router";
 import formLogo from "@/assets/images/logo.png";
 import loginImage from "@/assets/images/Photo de login.jpg";
+import { useAuthStore } from "@/stores/auth";
+import type { ApiError } from "@/services/http";
 
 const router = useRouter();
+const route = useRoute();
+const auth = useAuthStore();
+
+const email = ref("");
+const password = ref("");
+const loading = ref(false);
+const errorMessage = ref("");
 
 const goToHome = () => {
   router.push("/");
 };
+
+async function onSubmit() {
+  errorMessage.value = "";
+
+  if (!email.value || !password.value) {
+    errorMessage.value = "Veuillez saisir votre email et votre mot de passe.";
+    return;
+  }
+
+  loading.value = true;
+  try {
+    await auth.login(email.value, password.value);
+    // Redirige vers la cible demandée par la garde, sinon le dashboard.
+    const redirect = route.query.redirect;
+    router.push(typeof redirect === "string" ? redirect : "/dashboard");
+  } catch (err) {
+    errorMessage.value = (err as ApiError).message;
+  } finally {
+    loading.value = false;
+  }
+}
 </script>
 
 <style scoped>

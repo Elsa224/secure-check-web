@@ -24,8 +24,10 @@
 
 <script setup>
 import { useRouter } from 'vue-router'
+import { useAuthStore } from '@/stores/auth'
 
 const router = useRouter()
+const auth = useAuthStore()
 
 const cancelLogout = () => {
   // Retour au dashboard
@@ -33,8 +35,8 @@ const cancelLogout = () => {
 }
 
 const logout = () => {
-  // Ici tu peux supprimer le token ou l'état de connexion
-  alert('Vous êtes maintenant déconnecté !')
+  // Purge le token/role (sessionStorage + store)
+  auth.logout()
 
   // Redirection vers la page de login
   router.push({ name: 'Connexion' })
