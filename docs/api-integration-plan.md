@@ -5,6 +5,20 @@
 > `src/views/PriseRendezVous.vue`). Tout le reste du dashboard utilise des
 > données codées en dur. Pas d'axios, pas de pinia, pas de garde de routeur.
 
+## Avancement (branche `feature/api-integration`)
+
+- ✅ **Phase 0 — Socle** : axios (`http.ts`), store Pinia (`auth.ts`), garde de routeur.
+- ✅ **Phase 1 — Auth** : login (`Connexion.vue`) + logout (`Deconnexion.vue`).
+- ✅ **Phase 2 — RDV staff** : `Demande.vue` (liste + approuver/refuser + QR).
+- ✅ **Phase 3 — Users** : `UserList.vue` (GET) + `AddUser.vue` (POST).
+- ✅ **Phase 4 — Check-in/out** : `QRManuel.vue` (scan + confirm). Scanner caméra
+  (`ScannerQRCode.vue`) **différé** (nécessite une lib QR + accès caméra).
+- ✅ **Phase 5 — Suivi public** : `SuiviRendezVous.vue` (`/suivi-rendez-vous/:reference?`).
+
+> Reste à faire : inscription entreprise (`POST /auth/register`) — aucune UI de
+> signup n'existe (Register.vue = formulaire visiteur) ; `GET /auth/me` au montage
+> du dashboard ; scanner caméra ; CRUD Companies (backend « À venir »).
+
 ## État actuel (constaté)
 
 | Domaine | État |
