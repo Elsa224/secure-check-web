@@ -18,14 +18,18 @@
 | Scan / check-in (`Scanner`, `ScannerQRCode`) | ❌ Placeholder |
 | Companies (`Entreprises`, `CompanyList`) | ❌ Mock — **pas d'API** (CRUD entreprises « À venir » côté backend) |
 
-## Décisions à trancher avant de coder
+## Décisions (tranchées)
 
-1. **Client HTTP** — *Recommandé : étendre le `fetch` natif existant* avec un
-   helper `request()` (cohérent avec `PriseRendezVous.vue`, zéro dépendance).
-   Alternative : installer `axios` (intercepteurs plus ergonomiques). 
-2. **Gestion d'état / token** — *Recommandé : un composable `useAuth()`* +
-   `localStorage` (léger, suffisant pour le périmètre actuel). Alternative :
-   installer `pinia` si on prévoit un état partagé plus large (listes, cache).
+1. **Client HTTP** — **axios** (`src/services/http.ts`). Intercepteur de requête
+   pour injecter le `Bearer`, intercepteur de réponse pour normaliser les erreurs
+   (`{ message, details, status }`) et déconnecter sur `401`. Les endpoints
+   **publics** (`PriseRendezVous.vue`) restent sur `fetch` (code démo qui marche,
+   pas de churn).
+2. **Gestion d'état / token** — **Pinia** (`src/stores/auth.ts`), persistance en
+   **sessionStorage**. ⚠️ Le backend prévoit de passer aux **cookies httpOnly** :
+   à ce moment-là, supprimer la persistance sessionStorage + l'en-tête
+   Authorization et activer `withCredentials` (points de migration balisés en
+   commentaire dans `http.ts` et `auth.ts`).
 3. **Companies** — le CRUD entreprises est marqué « À venir » dans `docs/api.md`.
    À **garder en mock** jusqu'à ce que le backend l'expose ; ne pas le brancher
    dans ce chantier.

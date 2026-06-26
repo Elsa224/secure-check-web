@@ -1,4 +1,12 @@
 import { createRouter, createWebHistory } from "vue-router";
+import { useAuthStore } from "@/stores/auth";
+
+// Typage du champ meta utilisé par la garde de navigation.
+declare module "vue-router" {
+  interface RouteMeta {
+    requiresAuth?: boolean;
+  }
+}
 
 // 🏠 Pages publiques
 import Layout from "@/components/Layout.vue";
@@ -214,6 +222,14 @@ const routes = [
 const router = createRouter({
   history: createWebHistory(),
   routes,
+});
+
+// Garde : protège les routes marquées requiresAuth (dashboard /app).
+router.beforeEach((to) => {
+  const auth = useAuthStore();
+  if (to.meta.requiresAuth && !auth.isAuthenticated) {
+    return { name: "Connexion", query: { redirect: to.fullPath } };
+  }
 });
 
 export default router;
